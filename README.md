@@ -89,6 +89,8 @@ npm run dev          # Vite на http://127.0.0.1:5173, /api проксируе�
 `docker-compose.yml` с named volume для SQLite.
 
 ```bash
+git clone https://github.com/KoraliR/map.git
+cd map
 cp .env.example .env
 docker compose up -d --build
 docker compose ps
