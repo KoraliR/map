@@ -83,24 +83,48 @@ npm run dev:api      # API на http://127.0.0.1:3001
 npm run dev          # Vite на http://127.0.0.1:5173, /api проксируется на 3001
 ```
 
-## Docker (для сервера)
+## Деплой на сервере с доменом
 
-В репозитории есть `Dockerfile` (multi-stage, Node 24, запуск от пользователя `node`) и
-`docker-compose.yml` с named volume для SQLite.
+В репозитории есть `Dockerfile` (multi-stage, Node 24, запуск от пользователя `node`),
+`docker-compose.yml` и `Caddyfile`. Caddy работает в профиле `domain`: сам получает
+Let's Encrypt-сертификат, продлевает его и проксирует запросы на приложение. Наружу
+открываются только 80/443, а приложение слушает `127.0.0.1:3001`.
+
+### 1. DNS и порты
+
+- A-запись домена (например, `map.example.com`) → IP сервера; при IPv6 — AAAA.
+- Откройте входящие **80/tcp** и **443/tcp+udp** (`ufw allow 80,443/tcp` и `ufw allow 443/udp`).
+- Порты 80/443 не должны быть заняты другим веб-сервером.
+- Если домен через Cloudflare: включите DNS-only либо режим SSL **Full (strict)**.
+
+### 2. Настройки
 
 ```bash
 git clone https://github.com/KoraliR/map.git
 cd map
 cp .env.example .env
-docker compose up -d --build
-docker compose ps
-docker compose logs -f app
 ```
 
-Приложение: **http://IP_СЕРВЕРА:3001** (порт меняется через `APP_PORT` в `.env`).
-По умолчанию первый запуск создаёт демо-данные и три демо-аккаунта с известными паролями.
-Для публичного сервера поставьте `SEED_DEMO=0` **до первого запуска** — база будет пустой,
-а кнопка демо-входа скроется.
+В `.env`:
+
+```dotenv
+DOMAIN=map.example.com
+COOKIE_SECURE=1
+TRUST_PROXY=1
+APP_PORT=3001
+SEED_DEMO=0   # 0 — чистый сервер без демо-аккаунтов, 1 — с демо-данными
+```
+
+### 3. Запуск
+
+```bash
+docker compose --profile domain up -d --build
+docker compose ps
+docker compose logs -f caddy
+```
+
+Через несколько секунд Caddy выпустит сертификат, и приложение откроется на
+**https://map.example.com**. HTTP автоматически перенаправляется на HTTPS.
 
 ```bash
 # остановить / запустить
@@ -108,13 +132,33 @@ docker compose stop
 docker compose start
 
 # обновить после git pull
-docker compose up -d --build
+docker compose --profile domain up -d --build
 
-# полностью удалить контейнер и данные
-docker compose down -v
+# полностью удалить контейнеры, базу и сертификаты
+docker compose --profile domain down -v
 ```
 
-Данные лежат в named volume `moscow-map-data` и переживают пересоздание контейнера.
+Сертификаты Caddy хранит в volume `moscow-map-caddy-data` и продлевает автоматически.
+
+### Без домена (IP или локально)
+
+```bash
+docker compose up -d --build
+```
+
+Приложение будет доступно только на самом сервере: `http://127.0.0.1:3001`.
+Для отладки с ноутбука используйте SSH-туннель:
+
+```bash
+ssh -L 3001:127.0.0.1:3001 user@SERVER_IP
+```
+
+и открывайте `http://127.0.0.1:3001` локально. Для HTTP-режима поставьте
+`COOKIE_SECURE=0` и `TRUST_PROXY=0`.
+
+### Данные и бэкап
+
+База хранится в named volume `moscow-map-data` и переживает пересоздание контейнера.
 Бэкап на Linux-сервере:
 
 ```bash
@@ -125,14 +169,11 @@ docker run --rm -v moscow-map-data:/data -v "$PWD/backups:/backup" alpine \
 docker compose start app
 ```
 
-Если приложение стоит за Nginx/Caddy/Traefik с HTTPS, включите в `.env`:
+### Свой reverse proxy
 
-```dotenv
-COOKIE_SECURE=1
-TRUST_PROXY=1
-```
-
-и проксируйте HTTPS-домен на `127.0.0.1:3001`. Порт наружу лучше не открывать.
+Если у вас уже есть Nginx/Traefik и вы не хотите поднимать Caddy, не используйте профиль
+`domain`, а проксируйте HTTPS-домен на `http://127.0.0.1:3001` и оставьте в `.env`
+`COOKIE_SECURE=1` и `TRUST_PROXY=1`.
 
 ### Переменные окружения
 
@@ -144,8 +185,12 @@ TRUST_PROXY=1
 | `COOKIE_SECURE` | `0` | `1` — добавить флаг `Secure` к cookie (за HTTPS) |
 | `TRUST_PROXY` | `0` | `1` — доверять `X-Forwarded-Proto` от reverse proxy |
 | `SEED_DEMO` | `1` | `0` — не создавать демо-аккаунты и данные при пустой базе |
+| `DOMAIN` | `localhost` | домен для Caddy (профиль `domain`) |
+| `APP_PORT` | `3001` | локальный порт приложения на хосте |
 
 ## Демо-доступ
+
+Демо-аккаунты создаются только при `SEED_DEMO=1` (по умолчанию) и пустой базе.
 
 | Пользователь | Почта | Пароль | Роль |
 | --- | --- | --- | --- |
@@ -164,7 +209,7 @@ TRUST_PROXY=1
 4. Выйдите и зарегистрируйте нового пользователя либо войдите как `max@moscow.app`.
 5. Войдите по коду `MOSCOW26` (кнопка «По коду» в переключателе карт) — карта появится
    в списке совместных, можно добавлять места.
-6. Ссылка-приглашение имеет вид `http://127.0.0.1:3001/?join=MOSCOW26`; после входа
+6. Ссылка-приглашение имеет вид `https://ВАШ_ДОМЕН/?join=MOSCOW26`; после входа
    модальное окно присоединения откроется автоматически.
 
 Владелец может менять роли, удалять участников и настраивать карту; редактор — добавлять,

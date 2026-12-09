@@ -10,7 +10,8 @@ services:
     restart: unless-stopped
     init: true
     ports:
-      - "${APP_PORT:-3001}:3001"
+      # Только localhost: наружу отдаёт Caddy. Для отладки — SSH-туннель.
+      - "127.0.0.1:${APP_PORT:-3001}:3001"
     environment:
       NODE_ENV: production
       HOST: 0.0.0.0
@@ -43,6 +44,34 @@ services:
         max-size: "10m"
         max-file: "3"
 
+  caddy:
+    image: caddy:2-alpine
+    container_name: moscow-map-caddy
+    profiles: ["domain"]
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      DOMAIN: "${DOMAIN:-localhost}"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      app:
+        condition: service_healthy
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
 volumes:
   map-data:
     name: moscow-map-data
+  caddy-data:
+    name: moscow-map-caddy-data
+  caddy-config:
+    name: moscow-map-caddy-config
