@@ -115,6 +115,12 @@ APP_PORT=3001
 SEED_DEMO=0   # 0 — чистый сервер без демо-аккаунтов, 1 — с демо-данными
 ```
 
+Несколько доменов (например, с `www`) указываются через запятую **с пробелом**:
+
+```dotenv
+DOMAIN="map.example.com, www.map.example.com"
+```
+
 ### 3. Запуск
 
 ```bash
@@ -139,6 +145,21 @@ docker compose --profile domain down -v
 ```
 
 Сертификаты Caddy хранит в volume `moscow-map-caddy-data` и продлевает автоматически.
+
+### Если HTTPS не открывается
+
+- Проверьте, что `.env` лежит рядом с `docker-compose.yml` и в нём задан реальный `DOMAIN`,
+  а не `localhost`. Без `.env` Caddy возьмёт `DOMAIN=localhost` и выпустит локальный
+  сертификат — браузер на внешнем домене получит TLS-ошибку.
+- После изменения `.env` пересоздайте контейнеры: `docker compose --profile domain up -d`.
+- Посмотрите, для каких доменов Caddy выпускает сертификат:
+
+```bash
+docker compose logs caddy | grep -E 'domains|certificate obtained'
+```
+
+Должно быть `"domains":["map.example.com"]` и `"issuer":"acme-v02.api.letsencrypt.org-directory"`.
+Если там `localhost` — Caddy не увидел `DOMAIN`.
 
 ### Без домена (IP или локально)
 
