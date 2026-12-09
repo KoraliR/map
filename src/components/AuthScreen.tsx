@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import {
   ArrowRight,
   CheckCircle2,
@@ -35,6 +35,22 @@ export function AuthScreen({
   const [confirm, setConfirm] = useState('');
   const [error, setError] = useState('');
   const [pending, setPending] = useState<'form' | 'demo' | null>(null);
+  const [demoMode, setDemoMode] = useState(true);
+
+  useEffect(() => {
+    let cancelled = false;
+    api
+      .config()
+      .then((config) => {
+        if (!cancelled) setDemoMode(config.demoMode);
+      })
+      .catch(() => {
+        // старый сервер без /api/config — оставляем демо-кнопку
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const switchMode = (next: Mode) => {
     setMode(next);
@@ -288,23 +304,27 @@ export function AuthScreen({
               </button>
             </form>
 
-            <div className="auth-divider">
-              <span>или</span>
-            </div>
+            {demoMode ? (
+              <>
+                <div className="auth-divider">
+                  <span>или</span>
+                </div>
 
-            <button
-              type="button"
-              className="btn btn--ghost btn--wide"
-              onClick={loginDemo}
-              disabled={pending !== null}
-            >
-              {pending === 'demo' ? <Spinner /> : <Play size={16} />}
-              Войти в демо-аккаунт
-            </button>
+                <button
+                  type="button"
+                  className="btn btn--ghost btn--wide"
+                  onClick={loginDemo}
+                  disabled={pending !== null}
+                >
+                  {pending === 'demo' ? <Spinner /> : <Play size={16} />}
+                  Войти в демо-аккаунт
+                </button>
 
-            <p className="auth-card__note">
-              Демо: <code>demo@moscow.app</code> · <code>demo1234</code>
-            </p>
+                <p className="auth-card__note">
+                  Демо: <code>demo@moscow.app</code> · <code>demo1234</code>
+                </p>
+              </>
+            ) : null}
           </div>
 
           <p className="auth-footnote">

@@ -9,8 +9,10 @@ import { seedDemo } from './seed.js';
 const PORT = Number(process.env.PORT || 3001);
 const HOST = process.env.HOST || '127.0.0.1';
 
-const created = seedDemo();
+const demoMode = process.env.SEED_DEMO !== '0';
+const created = demoMode ? seedDemo() : false;
 if (created) console.log('[seed] Демо-данные созданы (demo@moscow.app / demo1234)');
+if (!demoMode) console.log('[seed] Демо-данные отключены (SEED_DEMO=0)');
 
 const app = express();
 app.disable('x-powered-by');

@@ -237,6 +237,10 @@ function rateLimit(req, res, next) {
 
 router.get('/health', (_req, res) => res.json({ ok: true }));
 
+router.get('/config', (_req, res) => {
+  res.json({ demoMode: process.env.SEED_DEMO !== '0' });
+});
+
 router.get('/auth/me', (req, res) => {
   res.json({ user: req.user || null });
 });

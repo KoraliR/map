@@ -59,6 +59,7 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
 const body = (value: unknown) => JSON.stringify(value);
 
 export const api = {
+  config: () => request<{ demoMode: boolean }>('/config'),
   me: () => request<{ user: User | null }>('/auth/me'),
   login: (email: string, password: string) =>
     request<{ user: User }>('/auth/login', { method: 'POST', body: body({ email, password }) }),
