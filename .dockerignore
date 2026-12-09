@@ -1,0 +1,14 @@
+.git
+.gitignore
+.env
+node_modules
+dist
+data
+screenshots
+docs
+scripts
+.npm-cache
+.tmp-npm
+*.log
+README.md
+docker-compose.yml

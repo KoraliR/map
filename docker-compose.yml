@@ -1,0 +1,46 @@
+name: moscow-map
+
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: koralir/map:latest
+    container_name: moscow-map
+    restart: unless-stopped
+    init: true
+    ports:
+      - "${APP_PORT:-3001}:3001"
+    environment:
+      NODE_ENV: production
+      HOST: 0.0.0.0
+      PORT: "3001"
+      DATA_DIR: /data
+      TZ: "${TZ:-Europe/Moscow}"
+      # Set to 1 when the app is served over HTTPS (behind Nginx/Caddy/Traefik).
+      COOKIE_SECURE: "${COOKIE_SECURE:-0}"
+      # Set to 1 when a reverse proxy terminates TLS and sets X-Forwarded-Proto.
+      TRUST_PROXY: "${TRUST_PROXY:-0}"
+    volumes:
+      - map-data:/data
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3001/api/health').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))",
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 25s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+volumes:
+  map-data:
+    name: moscow-map-data

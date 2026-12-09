@@ -1,0 +1,11 @@
+node_modules/
+dist/
+data/
+.env
+backups/
+.npm-cache/
+.tmp-npm/
+.pnpm-store/
+*.log
+.DS_Store
+/screenshots/
